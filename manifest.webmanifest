@@ -1,7 +1,7 @@
 {
-  "name": "초등2부 출석 · 심방",
-  "short_name": "초등2부",
-  "description": "초등2부 출석 · 심방 관리 웹 앱",
+  "name": "반야월교회 초등2부 출석·심방",
+  "short_name": "PCC 초등2부",
+  "description": "반야월교회 초등2부 출석·심방 관리 웹 앱",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
