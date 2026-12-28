@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>초등2부 출석 · 심방</title>
+  <meta name="description" content="초등2부 출석 · 심방 관리 웹 앱" />
+  <meta name="theme-color" content="#8ec320" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="초등2부" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-right: env(safe-area-inset-right);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+    }
+
+    #loader,
+    #offline-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background-color: #ffffff;
+      color: #4b5563;
+      font-size: 14px;
+      z-index: 10;
+      transition: opacity 0.25s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #offline-overlay {
+      z-index: 20;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #offline-overlay[hidden] {
+      display: none;
+    }
+
+    .offline-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .offline-desc {
+      color: #6b7280;
+      line-height: 1.5;
+    }
+
+    .btn-primary {
+      margin-top: 8px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      background-color: #6c9615;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      background-color: #587b10;
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #e5e7eb;
+      border-top-color: #8ec320;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    #app-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    #install-banner {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+      z-index: 30;
+    }
+
+    #install-banner[hidden] {
+      display: none;
+    }
+
+    #install-banner img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .install-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .install-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .install-sub {
+      font-size: 12px;
+      color: #6b7280;
+    }
+
+    .install-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-install {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 8px;
+      background-color: #6c9615;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-dismiss {
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      background-color: #f3f4f6;
+      color: #4b5563;
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="loader" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <span>로딩 중...</span>
+  </div>
+
+  <div id="offline-overlay" hidden>
+    <p class="offline-title">인터넷 연결이 끊어졌습니다</p>
+    <p class="offline-desc">출석 · 심방 데이터를 불러오려면<br />네트워크 연결이 필요합니다.</p>
+    <button id="retry-btn" class="btn-primary" type="button">다시 시도</button>
+  </div>
+
+  <div id="install-banner" hidden>
+    <img src="./icons/icon-192.png" alt="초등2부 앱 아이콘" />
+    <div class="install-text">
+      <div class="install-title">홈 화면에 앱 설치</div>
+      <div class="install-sub">초등2부 출석 · 심방 바로가기</div>
+    </div>
+    <div class="install-actions">
+      <button id="install-dismiss" class="btn-dismiss" type="button">닫기</button>
+      <button id="install-accept" class="btn-install" type="button">설치</button>
+    </div>
+  </div>
+
+  <iframe
+    id="app-frame"
+    title="초등2부 출석 · 심방"
+    allow="clipboard-read; clipboard-write"
+    allowfullscreen
+  ></iframe>
+
+  <noscript>
+    <style>#loader { display: none; }</style>
+    <iframe
+      src="https://script.google.com/macros/s/AKfycbyotTbPARq7AkratCET_YQcPD5u24FmzghEHRi78jWhB1-AH_u9O97riyf7OKja0D2qwg/exec"
+      title="초등2부 출석 · 심방"
+      style="position:fixed;inset:0;width:100%;height:100%;border:none;"
+      allowfullscreen
+    ></iframe>
+  </noscript>
+
+  <script>
+    (function () {
+      var BASE_URL = "https://script.google.com/macros/s/AKfycbyotTbPARq7AkratCET_YQcPD5u24FmzghEHRi78jWhB1-AH_u9O97riyf7OKja0D2qwg/exec";
+      var frame = document.getElementById("app-frame");
+      var loader = document.getElementById("loader");
+      var offlineOverlay = document.getElementById("offline-overlay");
+      var retryBtn = document.getElementById("retry-btn");
+      var installBanner = document.getElementById("install-banner");
+      var installAccept = document.getElementById("install-accept");
+      var installDismiss = document.getElementById("install-dismiss");
+
+      var targetUrl = BASE_URL + (window.location.search || "");
+      var deferredPrompt = null;
+
+      function loadApp() {
+        if (!navigator.onLine) {
+          offlineOverlay.hidden = false;
+          loader.classList.add("hidden");
+          loader.style.display = "none";
+          return;
+        }
+        offlineOverlay.hidden = true;
+        loader.style.display = "flex";
+        loader.classList.remove("hidden");
+        frame.src = targetUrl;
+      }
+
+      frame.addEventListener("load", function () {
+        if (!frame.src || frame.src === "about:blank") return;
+        loader.classList.add("hidden");
+        setTimeout(function () {
+          loader.style.display = "none";
+        }, 250);
+      });
+
+      retryBtn.addEventListener("click", loadApp);
+      window.addEventListener("online", function () {
+        if (!offlineOverlay.hidden) {
+          loadApp();
+        }
+      });
+      window.addEventListener("offline", function () {
+        offlineOverlay.hidden = false;
+      });
+
+      // PWA 설치 안내 배너 (Android / 데스크톱 Chromium)
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        if (sessionStorage.getItem("pwa-install-dismissed") === "1") return;
+        deferredPrompt = event;
+        installBanner.hidden = false;
+      });
+
+      installAccept.addEventListener("click", function () {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.finally(function () {
+          deferredPrompt = null;
+          installBanner.hidden = true;
+        });
+      });
+
+      installDismiss.addEventListener("click", function () {
+        installBanner.hidden = true;
+        sessionStorage.setItem("pwa-install-dismissed", "1");
+      });
+
+      window.addEventListener("appinstalled", function () {
+        deferredPrompt = null;
+        installBanner.hidden = true;
+      });
+
+      // 서비스 워커 등록
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker
+            .register("./sw.js", { scope: "./" })
+            .catch(function (err) {
+              console.warn("Service Worker registration failed:", err);
+            });
+        });
+      }
+
+      loadApp();
+    })();
+  </script>
+</body>
+</html>
